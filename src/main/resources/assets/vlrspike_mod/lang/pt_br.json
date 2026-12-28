@@ -1,1 +1,3 @@
-{ "block.vlrspike_mod.spike": "Spike" }
+{
+  "death.attack.spike": "%1$s foi desintegrado por um dispositivo desconhecido extrator de radianita. §c§lA SP1K3§r"
+}

@@ -23,6 +23,7 @@ public final class SpikeEfeitosLayer extends GeoRenderLayer<SpikeBlockEntity, Vo
     private static final DataTicket<Float> TEMPO = DataTicket.create("spike_tempo", Float.class);
     /** Altura do centro dos efeitos, em blocos. */
     private static final float ALTURA = 0.6f;
+    private static final float AURA_FADE_TICKS = 20f;
 
     public SpikeEfeitosLayer(GeoRenderer<SpikeBlockEntity, Void, GeoRenderState> renderer) {
         super(renderer);
@@ -38,7 +39,10 @@ public final class SpikeEfeitosLayer extends GeoRenderLayer<SpikeBlockEntity, Vo
                        MultiBufferSource bufferSource, VertexConsumer buffer, int packedLight, int packedOverlay, int renderColor) {
         float tempo = renderState.getOrDefaultGeckolibData(TEMPO, 0f)
                 + renderState.getOrDefaultGeckolibData(DataTickets.PARTIAL_TICK, 0f);
-        if (tempo < SpikeBlockEntity.FAST_TICKS) return;
+        float inicioFade = SpikeBlockEntity.MEDIUM_TICKS
+                + (SpikeBlockEntity.FAST_TICKS - SpikeBlockEntity.MEDIUM_TICKS) / 2f;
+
+        if (tempo < inicioFade) return;
         if (tempo >= SpikeBlockEntity.DETONATION_TICKS) {
             explosao(poseStack, bufferSource, tempo - SpikeBlockEntity.DETONATION_TICKS);
             return;
@@ -49,12 +53,21 @@ public final class SpikeEfeitosLayer extends GeoRenderLayer<SpikeBlockEntity, Vo
         poseStack.translate(0f, ALTURA, 0f);
 
         // Aura: três esferas fracas, paradas
-        esfera(luz, poseStack.last().pose(), 0.45f, 45);
-        esfera(luz, poseStack.last().pose(), 0.60f, 25);
-        esfera(luz, poseStack.last().pose(), 0.78f, 12);
+        float progressoFade =
+                (tempo - SpikeBlockEntity.FAST_TICKS) / AURA_FADE_TICKS;
+
+        progressoFade = Math.max(0f, Math.min(1f, progressoFade));
+
+// Suavização da animação
+        float fade = progressoFade * progressoFade * (3f - 2f * progressoFade);
+
+// Aura: três esferas com transparência gradual
+        esfera(luz, poseStack.last().pose(), 0.45f, Math.round(45f * fade));
+        esfera(luz, poseStack.last().pose(), 0.60f, Math.round(25f * fade));
+        esfera(luz, poseStack.last().pose(), 0.78f, Math.round(12f * fade));
 
         if (tempo >= SpikeBlockEntity.VERY_FAST_TICKS) {
-            raios(luz, poseStack, tempo);
+            raios(luz, poseStack, tempo, true);
         }
         poseStack.popPose();
     }
@@ -82,7 +95,7 @@ public final class SpikeEfeitosLayer extends GeoRenderLayer<SpikeBlockEntity, Vo
         float escala = SpikeBlockEntity.RAIO_EXPLOSAO * tamanho / 3f;
         poseStack.scale(escala, escala, escala);
         raios(bufferSource.getBuffer(RenderType.dragonRays()), poseStack,
-                SpikeBlockEntity.DETONATION_TICKS);
+                SpikeBlockEntity.DETONATION_TICKS, false);
         poseStack.popPose();
     }
 
@@ -108,29 +121,64 @@ public final class SpikeEfeitosLayer extends GeoRenderLayer<SpikeBlockEntity, Vo
     }
 
     /** Raios no estilo da morte do Ender Dragon: aparecem aos poucos e giram. */
-    private static void raios(VertexConsumer luz, PoseStack poseStack, float tempo) {
+    /** Raios que crescem progressivamente e sofrem um surto antes da detonação. */
+    private static void raios(VertexConsumer luz, PoseStack poseStack,
+                              float tempo, boolean surtoFinal) {
+
         float progresso = (tempo - SpikeBlockEntity.VERY_FAST_TICKS)
                 / (SpikeBlockEntity.DETONATION_TICKS - SpikeBlockEntity.VERY_FAST_TICKS);
+
+        progresso = Math.max(0f, Math.min(1f, progresso));
+
         int quantidade = 4 + (int) (progresso * 36);
-        Random sorteio = new Random(432L); // mesma semente: os raios não "piscam"
+
+        Random sorteio = new Random(432L);
+
+        // Último meio segundo: 10 ticks
+        float progressoFinal = 0f;
+
+        if (surtoFinal) {
+            progressoFinal = (tempo - (SpikeBlockEntity.DETONATION_TICKS - 20f)) / 20f;
+            progressoFinal = Math.max(0f, Math.min(1f, progressoFinal));
+        }
+
+        // Suavização do crescimento
+        float suavizado = progressoFinal * progressoFinal
+                * (3f - 2f * progressoFinal);
+
+        // Os raios chegam a 4 vezes o tamanho original
+        float fatorTamanho = 1f + 3f * suavizado;
+
+        // Também ficam mais grossos
+        float fatorLargura = 1f + 0.6f * suavizado;
 
         for (int i = 0; i < quantidade; i++) {
+
             Quaternionf giro = new Quaternionf().rotationXYZ(
                     sorteio.nextFloat() * 6.28f + tempo * 0.01f,
                     sorteio.nextFloat() * 6.28f + tempo * 0.015f,
-                    sorteio.nextFloat() * 6.28f);
-            float tamanho = (1f + sorteio.nextFloat() * 2.5f) * (0.5f + progresso);
-            float largura = tamanho * 0.12f;
+                    sorteio.nextFloat() * 6.28f
+            );
+
+            float tamanho = (1f + sorteio.nextFloat() * 2.5f)
+                    * (0.5f + progresso)
+                    * fatorTamanho;
+
+            float largura = tamanho * 0.12f * fatorLargura;
 
             poseStack.pushPose();
             poseStack.mulPose(giro);
+
             Matrix4f m = poseStack.last().pose();
+
             Vector3f a = new Vector3f(-largura, tamanho, -largura * 0.6f);
             Vector3f b = new Vector3f(largura, tamanho, -largura * 0.6f);
             Vector3f c = new Vector3f(0, tamanho, largura);
+
             face(luz, m, a, b);
             face(luz, m, b, c);
             face(luz, m, c, a);
+
             poseStack.popPose();
         }
     }

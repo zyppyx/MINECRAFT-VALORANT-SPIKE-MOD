@@ -9,6 +9,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -194,6 +195,38 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
         }
 
         spike.tickDefuse(server);
+        BlockState estadoAtual = level.getBlockState(pos);
+
+        if (estadoAtual.hasProperty(SpikeBlock.NIVEL_LUZ)) {
+
+            int novoNivel = 0;
+
+            if (!spike.isDefused()) {
+
+                long elapsedLuz = spike.getElapsedTicks();
+
+                // A iluminação começa assim que a Spike é plantada.
+                float progresso = (float) elapsedLuz / DETONATION_TICKS;
+
+                progresso = Math.max(0f, Math.min(1f, progresso));
+
+// Crescimento suavizado da iluminação
+                float intensidade = (float) Math.sqrt(progresso);
+
+                novoNivel = Math.round(intensidade * 15f);
+            }
+
+            int nivelAtual = estadoAtual.getValue(SpikeBlock.NIVEL_LUZ);
+
+            if (nivelAtual != novoNivel) {
+
+                level.setBlock(
+                        pos,
+                        estadoAtual.setValue(SpikeBlock.NIVEL_LUZ, novoNivel),
+                        3
+                );
+            }
+        }
         if (spike.isDefused()) {
             if (level.getGameTime() - spike.defusedAt >= SUMIR_TICKS) level.removeBlock(pos, false);
             return;
@@ -216,9 +249,12 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
             double raio = RAIO_EXPLOSAO * (1f - (1f - p) * (1f - p) * (1f - p));
             Vec3 centro = new Vec3(x, pos.getY() + 0.6D, z);
             AABB area = new AABB(centro, centro).inflate(raio);
+            DamageSource danoSpike = ModDamageTypes.spike(server);
+
             for (LivingEntity alvo : server.getEntitiesOfClass(LivingEntity.class, area,
                     e -> e.isAlive() && e.getBoundingBox().distanceToSqr(centro) <= raio * raio)) {
-                alvo.hurtServer(server, server.damageSources().genericKill(), DANO);
+
+                alvo.hurtServer(server, danoSpike, DANO);
             }
         }
 

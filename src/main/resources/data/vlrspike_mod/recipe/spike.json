@@ -1,0 +1,21 @@
+
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IRI",
+    "RDR",
+    "COC"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "D": "minecraft:diamond",
+    "C": "minecraft:copper_ingot",
+    "O": "minecraft:observer"
+  },
+  "result": {
+    "id": "vlrspike_mod:spike",
+    "count": 1
+  }
+}
