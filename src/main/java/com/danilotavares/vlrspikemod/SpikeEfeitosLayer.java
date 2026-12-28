@@ -30,7 +30,7 @@ public final class SpikeEfeitosLayer extends GeoRenderLayer<SpikeBlockEntity, Vo
 
     @Override
     public void addRenderData(SpikeBlockEntity spike, Void nada, GeoRenderState renderState) {
-        renderState.addGeckolibData(TEMPO, (float) spike.getElapsedTicks());
+        renderState.addGeckolibData(TEMPO, spike.isDefused() ? 0f : (float) spike.getElapsedTicks());
     }
 
     @Override

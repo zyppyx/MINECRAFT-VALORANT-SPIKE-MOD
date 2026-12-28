@@ -1,6 +1,12 @@
 package com.danilotavares.vlrspikemod;
 
+import java.util.UUID;
+
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -15,6 +21,7 @@ import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animatable.manager.AnimatableManager;
 import software.bernie.geckolib.animatable.processing.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
@@ -30,13 +37,13 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
     /** A explosão começa em 45,57 s no spike_bips.ogg. */
     public static final int DETONATION_TICKS = 911;
     // Explosão: a bola cresce, fica parada e volta para o centro (20 ticks = 1 segundo)
-    public static final int CRESCE_TICKS = 20;
+    public static final int CRESCE_TICKS = 30;
     public static final int PARADA_TICKS = 86;
     public static final int VOLTA_TICKS = 16;
     public static final int EXPLOSION_TICKS = CRESCE_TICKS + PARADA_TICKS + VOLTA_TICKS;
 
     /** Tamanho máximo da bola, em blocos. Vale para o visual e para o dano. */
-    public static final float RAIO_EXPLOSAO = 25f;
+    public static final float RAIO_EXPLOSAO = 30f;
     /** 999 corações (1 coração = 2 pontos de vida). */
     private static final float DANO = 999 * 2;
 
@@ -45,6 +52,28 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
     private static final RawAnimation MEDIUM = RawAnimation.begin().thenPlayAndHold("animation.spike.planted.medium");
     private static final RawAnimation FAST = RawAnimation.begin().thenPlayAndHold("animation.spike.planted.fast");
     private static final RawAnimation VERY_FAST = RawAnimation.begin().thenPlayAndHold("animation.spike.planted.very_fast");
+
+    // "half" é a primeira metade do movimento e "full" é a segunda
+    private static final RawAnimation DEFUSE_PRIMEIRA_METADE = RawAnimation.begin().thenPlayAndHold("animation.spike.defusing.half");
+    private static final RawAnimation DEFUSE_DA_METADE =
+            RawAnimation.begin().thenPlayAndHold("animation.spike.defusing.full");
+    /** Pose parada de quem soltou depois da metade. */
+    private static final RawAnimation METADE =
+            RawAnimation.begin().thenLoop("animation.spike.defusing.pose");
+    private static final RawAnimation DEFUSADA = RawAnimation.begin().thenPlayAndHold("animation.spike.defused");
+
+    /** Defuse completo: 7 s. A metade (3,5 s) fica salva. */
+    public static final int DEFUSE_TICKS = 7 * 20;
+    private static final int METADE_TICKS = DEFUSE_TICKS / 2;
+    /** Quanto tempo a spike defusada continua no chão. */
+    private static final int SUMIR_TICKS = 10 * 20;
+
+    private long defuseStart = -1L;
+    private long defusedAt = -1L;
+    private boolean fromHalf;
+    private boolean halfDone;
+    private UUID defuser;
+    private long lastUse;
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private long plantedAt = -1L;
@@ -60,6 +89,7 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<SpikeBlockEntity>("spike_clock", 0, state -> {
+            if (isDefused()) return PlayState.STOP; // o relógio para
             long elapsed = getElapsedTicks();
             if (elapsed < 33) return state.setAndContinue(PLANTADA); // 1.63s: peças descendo
             if (elapsed < MEDIUM_TICKS) return state.setAndContinue(SLOW);
@@ -67,11 +97,88 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
             if (elapsed < VERY_FAST_TICKS) return state.setAndContinue(FAST);
             return state.setAndContinue(VERY_FAST);
         }));
+        // Segundo controller: mexe nas peças sem parar o giro do tubo
+        controllers.add(new AnimationController<SpikeBlockEntity>("defuse", 0, state -> {
+
+            if (isDefused()) {
+                return state.setAndContinue(DEFUSADA);
+            }
+
+            if (defuseStart >= 0) {
+                if(fromHalf || halfDone){
+                    return (state.setAndContinue(DEFUSE_DA_METADE));
+                }
+                return state.setAndContinue(DEFUSE_PRIMEIRA_METADE);
+            }
+            if (halfDone) return state.setAndContinue(METADE);
+            state.controller().forceAnimationReset();
+            return PlayState.STOP;
+        }));
     }
 
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return this.geoCache;
+    }
+
+    public boolean isDefused() {
+        return this.defusedAt >= 0;
+    }
+
+    /** Chamado a cada clique; segurando o botão, o jogo repete o clique a cada 4 ticks. */
+    public void defusar(ServerPlayer player) {
+        if (isDefused() || plantedAt < 0 || getElapsedTicks() >= DETONATION_TICKS) return;
+        if (defuser != null && !defuser.equals(player.getUUID())) return; // já tem alguém defusando
+        lastUse = level.getGameTime();
+        if (defuser == null) {
+            defuser = player.getUUID();
+            defuseStart = lastUse;
+            fromHalf = halfDone;
+            level.playSound(null, worldPosition, fromHalf ? ModSounds.DEFUSE_METADE : ModSounds.DEFUSE,
+                    SoundSource.BLOCKS, 2f, 1f);
+            sincronizar();
+        }
+    }
+
+    private void tickDefuse(ServerLevel server) {
+        if (defuseStart < 0) return;
+        Player player = defuser == null ? null : server.getPlayerByUUID(defuser);
+        long agora = server.getGameTime();
+        if (player == null || !player.isAlive() || agora - lastUse > 6
+                || player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 25) {
+            defuser = null;
+            defuseStart = -1L;
+            ModSounds.parar(server, ModSounds.DEFUSE);
+            ModSounds.parar(server, ModSounds.DEFUSE_METADE);
+            sincronizar();
+            return;
+        }
+        long feito = agora - defuseStart + (fromHalf ? METADE_TICKS : 0);
+        if (feito >= METADE_TICKS && !halfDone) {
+            halfDone = true;
+            sincronizar();
+        }
+        player.displayClientMessage(Component.literal("Defusando " + feito * 100 / DEFUSE_TICKS + "%"), true);
+        if (feito >= DEFUSE_TICKS) {
+            defusedAt = agora;
+            defuser = null;
+            defuseStart = -1L;
+            ModSounds.parar(server, ModSounds.BIPS);
+            server.playSound(
+                    null,
+                    worldPosition,
+                    ModSounds.SPIKE_DEFUSED,
+                    SoundSource.BLOCKS,
+                    2.0f,
+                    1.0f
+            );
+            sincronizar();
+        }
+    }
+
+    private void sincronizar() {
+        setChanged();
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, SpikeBlockEntity spike) {
@@ -83,6 +190,12 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
             // Fumacinha no chão quando a spike é colocada
             server.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, pos.getY() + 0.1D, pos.getZ() + 0.5D,
                     15, 0.3D, 0.02D, 0.3D, 0.01D);
+            return;
+        }
+
+        spike.tickDefuse(server);
+        if (spike.isDefused()) {
+            if (level.getGameTime() - spike.defusedAt >= SUMIR_TICKS) level.removeBlock(pos, false);
             return;
         }
 
@@ -117,7 +230,7 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         // Só corta o áudio se a spike for removida antes de explodir
-        if (this.level instanceof ServerLevel server && getElapsedTicks() < DETONATION_TICKS) {
+        if (this.level instanceof ServerLevel server && getElapsedTicks() < DETONATION_TICKS && !isDefused()) {
             ModSounds.parar(server, ModSounds.BIPS);
         }
     }
@@ -126,12 +239,20 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
     protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putLong("PlantedAt", this.plantedAt);
+        tag.putLong("DefuseStart", this.defuseStart);
+        tag.putLong("DefusedAt", this.defusedAt);
+        tag.putBoolean("FromHalf", this.fromHalf);
+        tag.putBoolean("HalfDone", this.halfDone);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         this.plantedAt = tag.getLong("PlantedAt").orElse(-1L);
+        this.defuseStart = tag.getLong("DefuseStart").orElse(-1L);
+        this.defusedAt = tag.getLong("DefusedAt").orElse(-1L);
+        this.fromHalf = tag.getBoolean("FromHalf").orElse(false);
+        this.halfDone = tag.getBoolean("HalfDone").orElse(false);
     }
 
     @Override

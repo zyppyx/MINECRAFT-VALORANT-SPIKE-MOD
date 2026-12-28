@@ -1,4 +1,8 @@
 {
   "spike_plant": { "sounds": ["vlrspike_mod:plantingsound"] },
-  "spike_bips": { "sounds": [{ "name": "vlrspike_mod:planttodetonation", "stream": true }] }
+  "spike_bips": { "sounds": [{ "name": "vlrspike_mod:planttodetonation", "stream": true }] },
+  "spike_defuse": { "sounds": ["vlrspike_mod:defusefull"] },
+  "spike_defuse_half": { "sounds": ["vlrspike_mod:defusehalf"] },
+  "spike_defused": {"sounds": ["vlrspike_mod:defused"]
+}
 }

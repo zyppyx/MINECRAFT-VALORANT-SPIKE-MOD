@@ -24,6 +24,7 @@ public class Vlrspike_mod implements ModInitializer {
 		ModSounds.init();
 		ModBlocks.initialize();
 		ModBlockEntities.initialize();
+		Defuse.init();
 	}
 
 	public static ResourceLocation id(String path) {
