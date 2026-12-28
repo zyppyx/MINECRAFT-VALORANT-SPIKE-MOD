@@ -1,0 +1,21 @@
+{
+  "textures": {
+    "particle": "vlrspike_mod:item/spike"
+  },
+  "display": {
+    "firstperson_righthand": {
+      "translation": [
+        -9.46,
+        -13.84,
+        -14.48
+      ]
+    },
+    "firstperson_lefthand": {
+      "translation": [
+        -8.46,
+        -13.84,
+        -14.48
+      ]
+    }
+  }
+}

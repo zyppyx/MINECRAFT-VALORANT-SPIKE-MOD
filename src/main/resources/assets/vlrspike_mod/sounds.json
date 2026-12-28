@@ -1,0 +1,4 @@
+{
+  "spike_plant": { "sounds": ["vlrspike_mod:plantingsound"] },
+  "spike_bips": { "sounds": [{ "name": "vlrspike_mod:planttodetonation", "stream": true }] }
+}
