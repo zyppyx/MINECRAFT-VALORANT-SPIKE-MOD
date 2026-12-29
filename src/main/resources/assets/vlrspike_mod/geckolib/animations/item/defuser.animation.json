@@ -1,0 +1,59 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.defuser.segurar": {
+   "loop": true,
+   "animation_length": 1.0,
+   "bones": {
+    "defuser": {
+     "rotation": {
+      "vector": [
+       5.537,
+       19.758,
+       -63.895
+      ]
+     },
+     "position": {
+      "vector": [
+       12.931,
+       9.549,
+       8.977
+      ]
+     }
+    },
+    "right_arm": {
+     "rotation": {
+      "vector": [
+       32.536,
+       0,
+       89.147
+      ]
+     },
+     "position": {
+      "vector": [
+       3.846,
+       -13.853,
+       9.718
+      ]
+     }
+    },
+    "left_arm": {
+     "rotation": {
+      "vector": [
+       38.545,
+       0,
+       -15.285
+      ]
+     },
+     "position": {
+      "vector": [
+       6.247,
+       -0.268,
+       2.659
+      ]
+     }
+    }
+   }
+  }
+ }
+}

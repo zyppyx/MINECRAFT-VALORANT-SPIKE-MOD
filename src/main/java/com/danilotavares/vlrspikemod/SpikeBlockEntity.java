@@ -146,6 +146,7 @@ public final class SpikeBlockEntity extends BlockEntity implements GeoBlockEntit
         Player player = defuser == null ? null : server.getPlayerByUUID(defuser);
         long agora = server.getGameTime();
         if (player == null || !player.isAlive() || agora - lastUse > 6
+                || !player.getMainHandItem().is(ModDefuser.DEFUSER)
                 || player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 25) {
             defuser = null;
             defuseStart = -1L;

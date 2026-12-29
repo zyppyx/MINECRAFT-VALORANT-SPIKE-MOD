@@ -1,0 +1,25 @@
+{
+ "model": {
+  "type": "minecraft:select",
+  "property": "minecraft:display_context",
+  "cases": [
+   {
+    "when": [
+     "firstperson_righthand",
+     "firstperson_lefthand"
+    ],
+    "model": {
+     "type": "minecraft:special",
+     "base": "vlrspike_mod:item/spike_primeira_pessoa",
+     "model": {
+      "type": "geckolib:geckolib"
+     }
+    }
+   }
+  ],
+  "fallback": {
+   "type": "minecraft:model",
+   "model": "vlrspike_mod:item/defuser"
+  }
+ }
+}
