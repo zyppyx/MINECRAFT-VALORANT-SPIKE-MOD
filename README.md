@@ -9,7 +9,7 @@
 ![GeckoLib](https://img.shields.io/badge/GeckoLib-5.0.2-8A2BE2?style=for-the-badge)
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
 
-<img src="docs/banner.png" alt="Spike plantada" width="800">
+<img src="docs/banner.png" width="800">
 
 </div>
 
