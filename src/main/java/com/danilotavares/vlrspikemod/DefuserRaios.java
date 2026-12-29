@@ -14,14 +14,14 @@ import net.minecraft.world.phys.Vec3;
 /** Raios de luz que saem da frente do defusador durante o defuse. */
 public final class DefuserRaios {
     // Ajuste aqui de onde os raios saem, em blocos, a partir dos olhos
-    private static final double FRENTE = 0.3;
+    private static final double FRENTE = 0.295;
     private static final double LADO = -0.15; // negativo = esquerda, positivo = direita
     private static final double BAIXO = 0.1;
 
     private static final int QUANTIDADE = 14;
     private static final double COMPRIMENTO = 1.8; // em blocos
     private static final double LARGURA = 0.16;    // na ponta
-    private static final int ALFA = 90;            // 0 = invisível, 255 = sólido
+    private static final int ALFA = 70;            // 0 = invisível, 255 = sólido
 
     public static void init() {
         WorldRenderEvents.AFTER_ENTITIES.register(DefuserRaios::desenhar);
