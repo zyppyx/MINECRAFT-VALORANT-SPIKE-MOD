@@ -36,6 +36,7 @@
   <img src="docs/explosion.png" alt="Explosão da Spike" width="600">
 </p>
 
+
 ## 📦 Instalação
 
 1. Instale o [Fabric Loader](https://fabricmc.net/use) 0.17.2 ou mais novo para o Minecraft 1.21.5.
